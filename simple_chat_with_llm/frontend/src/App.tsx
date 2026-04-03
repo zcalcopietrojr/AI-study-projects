@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ChatArea } from "./components/ChatArea";
 import { MessageInput } from "./components/MessageInput";
 import { Controls } from "./components/Controls";
-import type { Message, ChatResponse } from "./types/chat";
+import type { Message, ChatResponse, Provider } from "./types/chat";
 import "./App.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "/api";
@@ -11,12 +11,27 @@ function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [historyEnabled, setHistoryEnabled] = useState(true);
+  const [provider, setProvider] = useState("openai");
+  const [providers, setProviders] = useState<Provider[]>([]);
+
+  useEffect(() => {
+    fetch(`${API_URL}/providers`)
+      .then((res) => res.json())
+      .then((data) => setProviders(data))
+      .catch(() => {
+        setProviders([
+          { id: "openai", name: "OpenAI (GPT-4o-mini)", supports_tokens: true },
+          { id: "ollama", name: "Ollama (Llama 3)", supports_tokens: false },
+        ]);
+      });
+  }, []);
 
   const handleSend = async (content: string) => {
     const userMessage: Message = {
       id: crypto.randomUUID(),
       role: "user",
       content,
+      provider,
     };
 
     setMessages((prev) => [...prev, userMessage]);
@@ -35,6 +50,7 @@ function App() {
         body: JSON.stringify({
           message: content,
           history,
+          provider,
         }),
       });
 
@@ -49,6 +65,7 @@ function App() {
         role: "assistant",
         content: data.response,
         tokens: data.tokens,
+        provider: data.provider,
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
@@ -57,6 +74,7 @@ function App() {
         id: crypto.randomUUID(),
         role: "assistant",
         content: `Error: ${error instanceof Error ? error.message : "Something went wrong"}`,
+        provider,
       };
       setMessages((prev) => [...prev, errorMessage]);
     } finally {
@@ -72,6 +90,10 @@ function App() {
     setMessages([]);
   };
 
+  const handleProviderChange = (newProvider: string) => {
+    setProvider(newProvider);
+  };
+
   return (
     <div className="app">
       <header className="app-header">
@@ -82,6 +104,9 @@ function App() {
         onToggleHistory={handleToggleHistory}
         onClearHistory={handleClearHistory}
         messageCount={messages.length}
+        provider={provider}
+        providers={providers}
+        onProviderChange={handleProviderChange}
       />
       <ChatArea messages={messages} isLoading={isLoading} />
       <MessageInput onSend={handleSend} disabled={isLoading} />

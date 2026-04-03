@@ -1,11 +1,11 @@
-import os
 from typing import Optional
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from openai import OpenAI
 from pydantic import BaseModel
+
+from providers import get_provider, list_providers
 
 load_dotenv()
 
@@ -13,13 +13,11 @@ app = FastAPI(title="Simple Chat with LLM")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["http://localhost:5173", "http://localhost:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 
 class Message(BaseModel):
@@ -30,6 +28,7 @@ class Message(BaseModel):
 class ChatRequest(BaseModel):
     message: str
     history: Optional[list[Message]] = None
+    provider: str = "openai"
 
 
 class TokenUsage(BaseModel):
@@ -40,13 +39,27 @@ class TokenUsage(BaseModel):
 
 class ChatResponse(BaseModel):
     response: str
-    tokens: TokenUsage
+    tokens: Optional[TokenUsage] = None
+    provider: str
+
+
+class ProviderInfo(BaseModel):
+    id: str
+    name: str
+    supports_tokens: bool
+
+
+@app.get("/providers", response_model=list[ProviderInfo])
+async def get_providers():
+    return list_providers()
 
 
 @app.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
-    if not os.getenv("OPENAI_API_KEY"):
-        raise HTTPException(status_code=500, detail="OPENAI_API_KEY not configured")
+    try:
+        provider = get_provider(request.provider)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
     messages = []
 
@@ -57,21 +70,20 @@ async def chat(request: ChatRequest):
     messages.append({"role": "user", "content": request.message})
 
     try:
-        completion = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=messages,
-        )
+        result = provider.chat(messages)
 
-        response_content = completion.choices[0].message.content or ""
-        usage = completion.usage
+        tokens = None
+        if result.tokens:
+            tokens = TokenUsage(
+                prompt_tokens=result.tokens.prompt_tokens,
+                completion_tokens=result.tokens.completion_tokens,
+                total_tokens=result.tokens.total_tokens,
+            )
 
         return ChatResponse(
-            response=response_content,
-            tokens=TokenUsage(
-                prompt_tokens=usage.prompt_tokens if usage else 0,
-                completion_tokens=usage.completion_tokens if usage else 0,
-                total_tokens=usage.total_tokens if usage else 0,
-            ),
+            response=result.content,
+            tokens=tokens,
+            provider=request.provider,
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
