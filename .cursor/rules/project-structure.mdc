@@ -1,0 +1,57 @@
+---
+description: Project structure standards for this repository
+alwaysApply: true
+---
+
+# Project Structure Standards
+
+This repository contains multiple small projects, each in its own folder.
+
+## CLI Projects (Simple)
+
+- Use **Python** managed with **UV**
+- Structure:
+  ```
+  project_name/
+  ├── pyproject.toml
+  ├── main.py
+  └── ...
+  ```
+
+## Full-Stack Projects (Frontend + Backend)
+
+- **Backend**: Python with FastAPI
+- **Frontend**: React with TypeScript (Vite)
+- **Docker**: Include Dockerfiles and docker-compose for easy execution
+- Structure:
+  ```
+  project_name/
+  ├── docker-compose.yml
+  ├── .env.example
+  ├── backend/
+  │   ├── Dockerfile
+  │   ├── pyproject.toml
+  │   ├── main.py
+  │   └── ...
+  └── frontend/
+      ├── Dockerfile
+      ├── nginx.conf
+      ├── package.json
+      ├── src/
+      └── ...
+  ```
+
+### Docker Guidelines
+
+- Always provide `docker-compose.yml` at project root
+- Backend runs on port 8000 internally
+- Frontend uses nginx to serve static files and proxy API requests
+- Environment variables passed via `.env` file
+- Document Docker commands in README
+
+## General Guidelines
+
+- Each project should have its own README with setup instructions
+- Backend dependencies managed with UV
+- Frontend dependencies managed with npm
+- Use `.env` files for secrets (never commit them)

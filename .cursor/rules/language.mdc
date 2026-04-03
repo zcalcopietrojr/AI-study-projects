@@ -1,0 +1,20 @@
+---
+description: Language preferences for communication and written content
+alwaysApply: true
+---
+
+# Language Preferences
+
+## Communication
+
+- Communicate with the user in **Portuguese (PT-BR)**
+
+## Written Content
+
+All written content must be in **English**:
+
+- Code (variable names, function names, class names)
+- Code comments
+- Documentation (README, docstrings)
+- Commit messages
+- File and folder names
